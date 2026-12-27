@@ -1,0 +1,14 @@
+[
+  {"name": "Billy", "variants": ["Billie", "Bill", "Billi"]},
+  {"name": "Michael", "variants": ["Mike", "Mikey", "Micheal"]},
+  {"name": "Chris", "variants": ["Christopher", "Kris", "Cris", "Christoph"]},
+  {"name": "Jennifer", "variants": ["Jen", "Jenny", "Jenn", "Jenifer"]},
+  {"name": "Tom", "variants": ["Thomas", "Tommy", "Thom"]},
+  {"name": "Emma", "variants": ["Ema"]},
+  {"name": "George", "variants": ["Georgie", "Georges"]},
+  {"name": "James", "variants": ["Jim", "Jimmy", "Jamie", "Jimi", "Jaime"]},
+  {"name": "Elizabeth", "variants": ["Liz", "Lizzie", "Lizzy", "Beth", "Elisabeth", "Eliza"]},
+  {"name": "Will", "variants": ["William", "Wil", "Willie", "Willy", "Willem"]},
+  {"name": "Harry", "variants": ["Harold"]},
+  {"name": "Kate", "variants": ["Katie", "Katy", "Cate", "Katherine", "Catherine", "Kat", "Katharine", "Kathryn"]}
+]

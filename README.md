@@ -23,28 +23,34 @@ npm test      # rules, matching and data checks (Node 22)
 
 | What | Where |
 |---|---|
-| Name lists | `data/*.json` |
+| First names and hand-written people | `sources/` |
+| Name lists the game loads (generated) | `data/*.json` |
+| Fame cutoffs, what is left out | top of `tools/build_names.py` |
 | Rules, lives, turns | `js/game.js` |
 | Spelling and speech matching | `js/match.js` |
 | Microphone handling | `js/voice.js` |
 | Screens, clock, saved settings | `js/app.js` |
 
-## Adding names
+## The name lists
 
-Each file in `data/` holds one first name. To add a first name, add a file and list it in `data/index.json`.
+`data/` is generated. Do not edit it by hand; change `sources/` and run:
 
-```json
-{
-  "name": "Billy",
-  "variants": ["Billie", "Bill"],
-  "people": [
-    { "name": "Billy Joel", "aliases": [], "kind": "real", "note": "Singer and pianist" }
-  ]
-}
+```
+python3 tools/build_names.py
 ```
 
-- `variants`: other forms that count, and spellings that speech recognition may return.
-- `aliases`: other ways to say that person, such as "Captain Kirk".
-- `kind`: `real` or `fictional`.
+It takes every English Wikipedia article and redirect that starts with one of our first names, keeps the ones Wikidata says are people or fictional characters, and orders them by page views over the past year ([QRank](https://qrank.toolforge.org/)). The first run downloads about 3.2 GB into `.cache/`. Needs Python 3 and nothing else.
 
-The sample lists were written by hand from general knowledge and are not complete. Names that players accept are kept on their device. **Settings, Copy added names** copies them so they can be merged in here.
+**To add a first name,** add a line to `sources/firstnames.json`. `variants` are other forms that count, and spellings that speech recognition may return.
+
+**To add or fix a person,** edit `sources/hand/<first name>.json`. These entries always win over generated ones. They also cover people whose article title does not start with the first name, such as Prince Harry.
+
+```json
+{ "name": "Billy Joel", "aliases": [], "kind": "real", "note": "Singer and pianist" }
+```
+
+In the generated files, `minor` marks people who count as answers but are not well known enough to show as ones you missed, or to match on a rough spelling.
+
+Names that players accept are kept on their device. **Settings, Copy added names** copies them so they can be merged into `sources/hand/`.
+
+Wikidata and QRank data are public domain (CC0). Short descriptions and names of redirects come from Wikipedia ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).

@@ -23,6 +23,7 @@ function drawName(state, rng) {
 export function createGroup({ players, lives, names, rng = Math.random }) {
   const state = {
     mode: 'group',
+    startLives: lives,
     phase: 'pass', // pass, turn, judge, over
     players: players.map(name => ({ name, lives, total: 0 })),
     turn: 0,

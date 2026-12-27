@@ -43,30 +43,41 @@ function closeness(a, b) {
   return Infinity;
 }
 
+/**
+ * People are listed most famous first, so when two share a form of their name
+ * the better known one gets it. Lesser known people (minor) are kept apart:
+ * they count when named in full, but never win over someone well known.
+ */
 export function buildIndex(db) {
   const prefixes = new Set([db.name, ...db.variants].map(normalize));
-  const full = new Map(); // whole names, checked anywhere in the text
-  const rest = new Map(); // the part after the first name
-  const last = new Map(); // the final word only
-  const add = (map, key, person) => {
-    if (!map.has(key)) map.set(key, person);
-    else if (map.get(key) !== person) map.set(key, null); // shared by two people: not enough to go on
+  const tier = () => ({
+    rest: new Map(), // the part after the first name
+    last: new Map(), // the final word only
+  });
+  const index = { name: db.name, prefixes, full: new Map(), known: tier(), minor: tier(), stems: new Set() };
+  const add = (map, key, person) => { if (!map.has(key)) map.set(key, person); };
+  const addStems = words => {
+    for (let n = 1; n < words.length; n++) index.stems.add(words.slice(0, n).join(' '));
   };
   for (const person of db.people) {
+    const { rest, last } = person.minor ? index.minor : index.known;
     for (const form of [person.name, ...(person.aliases || [])]) {
       const key = normalize(form);
-      if (prefixes.has(key)) continue;
-      add(full, key, person);
+      if (!key || prefixes.has(key)) continue;
+      add(index.full, key, person);
       const words = key.split(' ');
+      if (!person.minor) addStems(words);
       if (!prefixes.has(words[0]) || words.length < 2) continue;
       const after = words.slice(1);
-      if (after.every(w => WEAK.has(w))) continue;
+      // James St. James must not make "James" an answer by itself.
+      if (after.every(w => WEAK.has(w) || prefixes.has(w))) continue;
       add(rest, after.join(' '), person);
+      if (!person.minor) addStems(after);
       const end = after[after.length - 1];
-      if (after.length > 1 && !WEAK.has(after[0]) && !WEAK.has(end) && end.length > 2) add(last, end, person);
+      if (after.length > 1 && !WEAK.has(after[0]) && !WEAK.has(end) && !prefixes.has(end) && end.length > 2) add(last, end, person);
     }
   }
-  return { name: db.name, prefixes, full, rest, last };
+  return index;
 }
 
 const MAX_WORDS = 6;
@@ -74,27 +85,21 @@ const MAX_WORDS = 6;
 function longest(maps, words, at) {
   for (let n = Math.min(MAX_WORDS, words.length - at); n > 0; n--) {
     const key = words.slice(at, at + n).join(' ');
-    for (const map of maps) if (map.get(key)) return { person: map.get(key), key, map, end: at + n };
+    for (const map of maps) if (map.has(key)) return { person: map.get(key), key, end: at + n };
   }
   return null;
-}
-
-function canGrow({ key, map }) {
-  for (const other of map.keys()) if (other.startsWith(key + ' ')) return true;
-  return false;
 }
 
 function fuzzy(index, words) {
   const text = words.join(' ');
   let best = Infinity, person = null;
   const consider = (key, who) => {
-    if (!who) return;
     const c = closeness(text, key);
     if (c < best) { best = c; person = who; }
     else if (c === best && c < Infinity && who !== person) person = null;
   };
-  for (const [key, who] of index.rest) consider(key, who);
-  if (words.length === 1) for (const [key, who] of index.last) consider(key, who);
+  for (const [key, who] of index.known.rest) consider(key, who);
+  if (words.length === 1) for (const [key, who] of index.known.last) consider(key, who);
   return person;
 }
 
@@ -111,14 +116,18 @@ export function findAnswers(index, text, { typed = false } = {}) {
   const words = normalize(text).split(' ').filter(Boolean);
   const matches = [], leftovers = [];
   let open = null;
+  const { known, minor } = index;
+  const after = [known.rest, known.last, minor.rest, minor.last];
+  // Without the first name, stray speech could hit an obscure last name.
+  const alone = typed ? after : [known.rest, known.last];
   const isPrefix = w => index.prefixes.has(w);
 
   for (let i = 0; i < words.length;) {
     let hit = longest([index.full], words, i);
-    if (!hit && isPrefix(words[i])) hit = longest([index.rest, index.last], words, i + 1);
-    if (!hit && !open) hit = longest([index.rest, index.last], words, i);
+    if (!hit && isPrefix(words[i])) hit = longest(after, words, i + 1);
+    if (!hit && !open) hit = longest(alone, words, i);
     if (hit) {
-      matches.push({ person: hit.person, partial: hit.end === words.length && canGrow(hit) });
+      matches.push({ person: hit.person, partial: hit.end === words.length && index.stems.has(hit.key) });
       open = null;
       i = hit.end;
       continue;
@@ -139,9 +148,7 @@ export function findAnswers(index, text, { typed = false } = {}) {
   for (const part of leftovers) {
     while (part.words.length && FILLER.has(part.words[part.words.length - 1])) part.words.pop();
     if (!part.words.length) continue;
-    // A last name two people share means the one with the plain first name:
-    // under Tom, "Hardy" is Tom Hardy and not Thomas Hardy.
-    const person = index.full.get(normalize(index.name + ' ' + part.words.join(' '))) || fuzzy(index, part.words);
+    const person = fuzzy(index, part.words);
     if (person) { matches.push({ person, partial: true }); continue; }
     if (!part.named && !(typed && !matches.length)) continue;
     const title = part.words.map(w => w[0].toUpperCase() + w.slice(1)).join(' ');

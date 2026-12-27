@@ -41,18 +41,33 @@ test('misspellings', () => {
   assert.deepEqual(names('tom', 'tom cruse'), ['Tom Cruise']);
 });
 
+// A tiny list, so these do not depend on who is in the real ones.
+const small = (name, ...people) => buildIndex({ name, variants: [], people: people.map(p => (typeof p === 'string' ? { name: p } : p)) });
+const find = (index, text, opts) => {
+  const r = findAnswers(index, text, opts);
+  return [r.matches.map(m => m.person.name), r.unknown.map(u => u.label)];
+};
+
 test('similar but different names are not merged', () => {
-  assert.deepEqual(run('chris', 'Chris Pike').unknown, ['Chris Pike']);
-  assert.deepEqual(run('james', 'James Bean').unknown, ['James Bean']);
-  assert.deepEqual(run('billy', 'Billy Smith').unknown, ['Billy Smith']);
+  assert.deepEqual(find(small('Chris', 'Chris Pine'), 'Chris Pike'), [[], ['Chris Pike']]);
+  assert.deepEqual(find(small('James', 'James Dean', 'James Bond'), 'James Bean'), [[], ['James Bean']]);
+});
+
+test('minor people need a full, well-spelled name and never beat a famous one', () => {
+  const index = small('Billy', 'Billy Bob Thornton', { name: 'Billy Ray Thornton', minor: true }, { name: 'Billy Zanderson', minor: true });
+  assert.deepEqual(find(index, 'Billy Thornton'), [['Billy Bob Thornton'], []]);
+  assert.deepEqual(find(index, 'Billy Zanderson'), [['Billy Zanderson'], []]);
+  assert.deepEqual(find(index, 'Billy Zandersen'), [[], ['Billy Zandersen']]);
+  assert.deepEqual(find(index, 'zanderson'), [[], []], 'stray speech');
+  assert.deepEqual(find(index, 'zanderson', { typed: true }), [['Billy Zanderson'], []]);
 });
 
 test('run-together speech', () => {
   assert.deepEqual(names('billy', 'Billy Joel Billy Crystal um Billy Idol'), ['Billy Joel', 'Billy Crystal', 'Billy Idol']);
   assert.deepEqual(names('billy', 'Joel Crystal and Idol'), ['Billy Joel', 'Billy Crystal', 'Billy Idol']);
-  const r = run('harry', 'Harry Smith Prince Harry Harry Potter');
+  const r = run('harry', 'Harry Zzyzx Prince Harry Harry Potter');
   assert.deepEqual(r.names, ['Prince Harry', 'Harry Potter']);
-  assert.deepEqual(r.unknown, ['Harry Smith']);
+  assert.deepEqual(r.unknown, ['Harry Zzyzx']);
 });
 
 test('chatter is not an answer', () => {
@@ -63,7 +78,7 @@ test('chatter is not an answer', () => {
 });
 
 test('typed text without the first name becomes an unknown answer', () => {
-  assert.deepEqual(run('billy', 'smith', { typed: true }).unknown, ['Billy Smith']);
+  assert.deepEqual(run('billy', 'zzyzx', { typed: true }).unknown, ['Billy Zzyzx']);
 });
 
 test('a name that may still grow is marked partial', () => {

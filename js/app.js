@@ -10,6 +10,27 @@ const el = (tag, text, cls) => {
   if (cls) n.className = cls;
   return n;
 };
+function face(happy) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 26 26');
+  svg.setAttribute('class', 'face');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', `M13 2a11 11 0 1 0 0 22a11 11 0 1 0 0-22M9.5 10.5h.01M16.5 10.5h.01${happy ? 'M8.5 15q4.5 4.5 9 0' : 'M9 16.5h8'}`);
+  svg.append(path);
+  return svg;
+}
+const pill = (label, happy = true, cls) => {
+  const li = el('li', null, cls);
+  li.append(face(happy), el('span', label));
+  return li;
+};
+function strikes(player) {
+  const row = el('span', null, 'strikes');
+  for (let i = 0; i < state.startLives; i++) row.append(el('i', null, i < state.startLives - player.lives ? 'hit' : ''));
+  row.append(el('span', player.lives ? `${plural(player.lives, 'life').replace('lifes', 'lives')} left` : 'Out', 'sr'));
+  return row;
+}
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // ---------- Saved on this device ----------
@@ -19,17 +40,24 @@ try { Object.assign(saved, JSON.parse(localStorage.getItem(KEY)) || {}); } catch
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* private mode */ } };
 
 // ---------- Names ----------
-const dbs = new Map(); // first name -> { db, index }
-async function loadNames() {
-  const get = async f => {
-    const r = await fetch(`data/${f}`);
-    if (!r.ok) throw new Error(`${f}: ${r.status}`);
-    return r.json();
-  };
-  for (const db of await Promise.all((await get('index.json')).map(get))) {
-    dbs.set(db.name, { db, index: null });
-    reindex(db.name);
+const dbs = new Map(); // first name -> { db, index }, once loaded
+const loading = new Map(); // first name -> promise
+let names = [];
+async function getJson(path) {
+  const r = await fetch(path);
+  if (!r.ok) throw new Error(`${path}: ${r.status}`);
+  return r.json();
+}
+function load(name) {
+  if (!loading.has(name)) {
+    const job = getJson(`data/${name.toLowerCase()}.json`).then(db => {
+      dbs.set(name, { db, index: null });
+      reindex(name);
+    });
+    job.catch(() => loading.delete(name)); // allow another try
+    loading.set(name, job);
   }
+  return loading.get(name);
 }
 function reindex(name) {
   const entry = dbs.get(name);
@@ -55,6 +83,7 @@ const personItem = p => ({ id: normalize(p.name), label: p.name });
 let state = null;
 function show(id) {
   for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
+  document.body.classList.toggle('playing', id === 'play');
   scrollTo(0, 0);
   if (id !== 'play') drain(1);
 }
@@ -157,7 +186,7 @@ function startGroup() {
   state = game.createGroup({
     players: saved.players.map((n, i) => n.trim() || `Player ${i + 1}`),
     lives: saved.lives,
-    names: [...dbs.keys()],
+    names,
   });
   showReady();
 }
@@ -165,7 +194,7 @@ $('startGroup').addEventListener('click', startGroup);
 
 // ---------- Solo setup ----------
 $('goSolo').addEventListener('click', () => {
-  $('nameGrid').replaceChildren(...[...dbs.keys()].map(name => {
+  $('nameGrid').replaceChildren(...names.map(name => {
     const b = el('button');
     b.append(el('b', name), el('span', saved.best[name] ? `Best: ${saved.best[name]}` : 'Not played yet'));
     b.addEventListener('click', () => startSolo(name));
@@ -177,7 +206,7 @@ let surprise = false;
 function startSolo(name) {
   surprise = !name;
   if (!name) {
-    const others = [...dbs.keys()].filter(n => n !== state?.firstName);
+    const others = names.filter(n => n !== state?.firstName);
     name = others[Math.floor(Math.random() * others.length)];
   }
   state = game.createSolo({ firstName: name });
@@ -200,11 +229,26 @@ function showReady() {
   $('lifeList').hidden = solo;
   $('lifeList').replaceChildren(...(solo ? [] : state.players.map((q, i) => {
     const li = el('li', null, !q.lives ? 'out' : i === state.turn ? 'now' : '');
-    li.append(el('span', q.name), el('span', q.lives ? plural(q.lives, 'life').replace('lifes', 'lives') : 'Out'));
+    li.append(el('span', q.name), strikes(q));
     return li;
   })));
   document.querySelectorAll('.quit').forEach(b => { b.textContent = 'Quit game'; });
   show('ready');
+  prepare(state.firstName);
+}
+// Start opens once the list for this first name is here.
+async function prepare(name) {
+  const button = $('startTurn');
+  const current = () => state?.firstName === name && state.phase === 'pass';
+  button.disabled = !dbs.has(name);
+  button.textContent = dbs.has(name) ? 'Start' : 'Loading names';
+  try {
+    await load(name);
+    if (current()) { button.disabled = false; button.textContent = 'Start'; }
+    if (state?.deck?.length) load(state.deck[0]).catch(() => {}); // the next round's list
+  } catch {
+    if (current()) { button.disabled = false; button.textContent = 'Could not load. Try again'; }
+  }
 }
 
 // ---------- The clock ----------
@@ -221,7 +265,8 @@ function stopClock() {
   ticking = false;
 }
 function drawClock(ms) {
-  $('secs').textContent = Math.ceil(ms / 1000);
+  const s = Math.ceil(ms / 1000);
+  $('secs').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   drain(ms / total, ms <= 3000);
 }
 function tick() {
@@ -238,6 +283,7 @@ function tick() {
 let spoken = new Set(), queue = [];
 $('startTurn').addEventListener('click', () => {
   if (state?.phase !== 'pass') return;
+  if (!dbs.has(state.firstName)) return prepare(state.firstName);
   state = game.startTurn(state);
   turnId++;
   closing = false;
@@ -273,7 +319,7 @@ function drawTurn() {
 }
 const say = text => { $('say').textContent = text; };
 function addToFeed(label, maybe) {
-  $('feed').prepend(el('li', label, maybe ? 'maybe' : ''));
+  $('feed').prepend(pill(label, !maybe, maybe ? 'maybe' : ''));
 }
 
 function takeKnown(person, byVoice) {
@@ -446,9 +492,9 @@ function showResults() {
     }));
   }
   $('resGotTitle').textContent = solo ? 'You got' : `Named in the last round: ${name}`;
-  $('resGot').replaceChildren(...state.answers.map(a => el('li', a.label)));
+  $('resGot').replaceChildren(...state.answers.map(a => pill(a.label)));
   $('resGotBox').hidden = !state.answers.length;
-  const missed = dbs.get(name).db.people.filter(p => !game.isUsed(state, normalize(p.name))).slice(0, 12);
+  const missed = dbs.get(name).db.people.filter(p => !p.minor && !game.isUsed(state, normalize(p.name))).slice(0, 12);
   $('resMissTitle').textContent = solo ? 'Some you missed' : 'Some nobody said';
   $('resMiss').replaceChildren(...missed.map(p => {
     const li = el('li');
@@ -473,7 +519,7 @@ function drawSolo() {
   $('pendingList').replaceChildren(...state.pending.map((p, i) => {
     const li = el('li'), b = el('button');
     b.setAttribute('aria-pressed', !!p.counted);
-    b.append(el('span', p.label), el('span', p.counted ? 'Counted' : 'Count it'));
+    b.append(face(p.counted), el('span', p.label), el('span', p.counted ? 'Counted' : 'Count it'));
     b.addEventListener('click', () => {
       state = game.togglePending(state, p.id);
       if (state.pending[i].counted) remember(p.label); else forget(p.label);
@@ -492,7 +538,7 @@ $('again').addEventListener('click', () => {
 // ---------- Go ----------
 drawSettings();
 for (const id of ['goGroup', 'goSolo']) $(id).disabled = true;
-loadNames().then(
-  () => { for (const id of ['goGroup', 'goSolo']) $(id).disabled = false; },
+getJson('data/index.json').then(
+  list => { names = list; for (const id of ['goGroup', 'goSolo']) $(id).disabled = false; },
   () => { document.querySelector('.lead').textContent = 'The name lists did not load. Check your connection and reload the page.'; },
 );
