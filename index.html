@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Name Off</title>
+<meta name="description" content="A party game: one first name, a ticking clock, and every famous person you can think of who shares it.">
+<meta name="theme-color" content="#ffc62b">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Rubik:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="drain" aria-hidden="true"></div>
+
+<main id="home" class="screen">
+  <h1 class="tag"><span>Hello, my name is</span><b>Name Off</b></h1>
+  <p class="lead">One first name. Shout every famous person who has it, real or made up, before the clock runs out.</p>
+  <div class="stack">
+    <button id="goGroup" class="big">Play with friends</button>
+    <button id="goSolo" class="big alt">Play solo</button>
+  </div>
+  <details id="settings">
+    <summary>Settings</summary>
+    <fieldset><legend>Turn length</legend><div class="seg" data-key="turnSecs" data-values="10,15,20" data-unit=" sec"></div></fieldset>
+    <fieldset><legend>Solo length</legend><div class="seg" data-key="soloSecs" data-values="60,90" data-unit=" sec"></div></fieldset>
+    <fieldset><legend>Lives</legend><div class="seg" data-key="lives" data-values="1,2,3,4,5" data-unit=""></div></fieldset>
+    <fieldset><legend>Voice input</legend><div class="seg" data-key="voice" data-values="on,off" data-unit=""></div></fieldset>
+    <p id="voiceNote" class="small"></p>
+    <div id="addedBox" hidden>
+      <p class="small" id="addedCount"></p>
+      <button id="copyAdded" class="plain">Copy added names</button>
+      <textarea id="addedText" readonly hidden aria-label="Added names" rows="4"></textarea>
+    </div>
+  </details>
+</main>
+
+<main id="setup" class="screen" hidden>
+  <h2>Who is playing?</h2>
+  <p>Sit in this order. You will pass one phone around.</p>
+  <ol id="playerList"></ol>
+  <button id="addPlayer" class="plain">Add a player</button>
+  <div class="stack end">
+    <button id="startGroup" class="big">Start game</button>
+    <button class="plain" data-home>Back</button>
+  </div>
+</main>
+
+<main id="pick" class="screen" hidden>
+  <h2>Pick a first name</h2>
+  <button id="surprise" class="big">Surprise me</button>
+  <div id="nameGrid"></div>
+  <div class="stack end"><button class="plain" data-home>Back</button></div>
+</main>
+
+<main id="ready" class="screen" hidden>
+  <p id="outcome" class="outcome"></p>
+  <div class="mid">
+    <h2 id="readyWho"></h2>
+    <p id="readyName"></p>
+  </div>
+  <ul id="lifeList"></ul>
+  <div class="stack end">
+    <button id="startTurn" class="big">Start</button>
+    <button class="plain quit">Quit game</button>
+  </div>
+</main>
+
+<main id="play" class="screen" hidden>
+  <header>
+    <span id="playWho"></span>
+    <span id="secs" role="timer"></span>
+    <button class="plain quit">Quit game</button>
+  </header>
+  <div class="tag"><span>Hello, my name is</span><b id="playName"></b></div>
+  <p id="say" aria-live="polite"></p>
+  <ul id="feed" aria-label="Names this turn"></ul>
+  <form id="typeForm" autocomplete="off">
+    <p id="mic"><i></i><span></span></p>
+    <div class="row">
+      <input id="typed" type="text" aria-label="Type a famous name" placeholder="Type a name" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="send">
+      <button id="add">Add</button>
+    </div>
+    <button type="button" id="pass" class="big">Pass</button>
+  </form>
+</main>
+
+<main id="results" class="screen" hidden>
+  <h2 id="resTitle"></h2>
+  <p id="resSub"></p>
+  <ul id="resScores"></ul>
+  <section id="resPending" hidden>
+    <h3>Not in our list. Are they famous?</h3>
+    <p class="small">Honor system. Tap the ones that should count.</p>
+    <ul id="pendingList"></ul>
+  </section>
+  <section id="resGotBox"><h3 id="resGotTitle"></h3><ul id="resGot" class="chips"></ul></section>
+  <section id="resMissBox"><h3 id="resMissTitle"></h3><ul id="resMiss"></ul></section>
+  <div class="stack end">
+    <button id="again" class="big">Play again</button>
+    <button class="plain" data-home>Home</button>
+  </div>
+</main>
+
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+  <div>
+    <h2 id="sheetTitle"></h2>
+    <p id="sheetText"></p>
+    <div class="row"><button id="sheetNo" class="big alt"></button><button id="sheetYes" class="big"></button></div>
+  </div>
+</div>
+
+<noscript>Name Off needs JavaScript.</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
